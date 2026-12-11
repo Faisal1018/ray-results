@@ -86,7 +86,7 @@ function table(x,y,widths,rows,h,left=-1){
   });
 }
 function distribution(x,y,L){
-  text(x,'Grade distribution (HSC GPA system)',W/2,y,28,{b:1,c:NAVY});
+  text(x,'Grade distribution',W/2,y,28,{b:1,c:NAVY});
   const n=g=>L.filter(s=>s.g===g).length;
   table(x,y+20,[192,...Array(7).fill(888/7)],[['Grade',...G.map(g=>g[1])],['Marks (%)',...G.map(g=>g[3])],['GPA',...G.map(g=>g[2])],['Students',...G.map(g=>n(g[1]))]],46);
   const pass=L.filter(s=>s.g!=='F').length;
