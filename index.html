@@ -1,19 +1,173 @@
-<!DOCTYPE html>
-<html>
-<head>
-    <title>BANGLADESH</title>
-</head>
-<BODY>
-    <img src="https://en.wikipedia.org/wiki/Bangladesh#/media/File:Flag_of_Bangladesh.svg">
-</BODY>
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>RAY Teacher Result System</title>
+<meta name="claude:search" content="A coaching result sheet maker for Radius Academic Yard. Enter student names with CQ and MCQ marks to get grade, GPA and merit rank on the Bangladesh HSC scale, then download a merit sheet or result cards as PDF.">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif:wght@400;700&family=Noto+Sans+Bengali:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0);--bg:#f1f0ee;--p:#fff;--t:#14213d;--l:#cccac6;--a:#2b2b2b}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#141414;--p:#1f1f1f;--t:#ececec;--l:#444;--a:#5c5c5c}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#141414;--p:#1f1f1f;--t:#ececec;--l:#444;--a:#5c5c5c}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:15px 'Noto Serif','Noto Sans Bengali',serif}
+main{max-width:860px;margin:auto;padding:16px}section{background:var(--p);padding:14px;border-radius:8px;margin-bottom:12px}
+h1{font-size:22px;margin:0 0 12px}.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+input{width:100%;padding:8px;border:1px solid var(--l);border-radius:5px;background:transparent;color:inherit;font:inherit}
+button{padding:9px 14px;border:0;border-radius:5px;background:var(--a);color:#fff;font:inherit;cursor:pointer;margin:8px 6px 0 0}
+.r{display:grid;grid-template-columns:3fr 1fr 1fr 90px 36px;gap:6px;margin-bottom:6px;align-items:center}.r button{margin:0;padding:7px}
+canvas{width:100%;height:auto;display:block;margin-bottom:10px}
+</style>
+<main>
+<h1>RAY Result Management System</h1>
+<section><div class="g" id="set"></div>
+<label><input type="checkbox" id="sep" style="width:auto"> Require separate pass marks (33%) in CQ and MCQ</label></section>
+<section><div class="r"><b>Student Name</b><b>CQ</b><b>MCQ</b><b>Result</b><span></span></div><div id="rows"></div>
+<button id="add">Add Student</button><button id="clear">Clear All Students</button></section>
+<button id="sheet">Download Merit List (PDF)</button><button id="cards">Download Result Cards (PDF)</button>
+<p id="msg" role="status"></p>
+<div id="prev"></div>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+const $=id=>document.getElementById(id), KEY='ray-teacher-v1';
+const F=[['tname','Teacher name',''],['tsub','Teacher subject (e.g. Physics)',''],['inst','Institute','Radius Academic Yard'],['sub','Subject','ICT'],['cls','Class','HSC'],['chap','Chapter name',''],['date','Exam date',''],['cqf','CQ full marks','50'],['mcqf','MCQ full marks','25']];
+const G=[[80,'A+','5.00','80–100'],[70,'A','4.00','70–79'],[60,'A-','3.50','60–69'],[50,'B','3.00','50–59'],[40,'C','2.00','40–49'],[33,'D','1.00','33–39'],[0,'F','0.00','0–32']];
+let S={v:{},sep:true,st:[{n:'',c:'',m:''}]};
+try{S=JSON.parse(localStorage.getItem(KEY))||S}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const val=k=>S.v[k]??F.find(f=>f[0]===k)[2];
+const full=()=>(+val('cqf')||0)+(+val('mcqf')||0);
 
+function calc(){
+  const cf=+val('cqf')||0,mf=+val('mcqf')||0;
+  const L=S.st.filter(s=>s.n.trim()).map(s=>{
+    const c=+s.c||0,m=+s.m||0,t=c+m,abs=s.c===''&&s.m==='';
+    const bad=c<0||m<0||c>cf||m>mf;
+    let g=G.find(x=>t*100>=x[0]*full())||G[6];
+    if(abs||(S.sep&&(c<Math.round(cf*.33)||m<Math.round(mf*.33))))g=G[6];
+    return {s,n:s.n.trim(),c,m,t,abs,bad,g:g[1],p:g[2],rank:'–'};
+  });
+  const ok=L.filter(x=>x.g!=='F').sort((a,b)=>b.t-a.t);
+  ok.forEach((x,i)=>x.rank=i&&ok[i-1].t===x.t?ok[i-1].rank:i+1);
+  return [...ok,...L.filter(x=>x.g==='F').sort((a,b)=>b.t-a.t)];
+}
 
+const W=1240,H=1754,NAVY='#1f1f1f',GOLD='#6b1e28';
+function text(x,s,X,Y,size,o={}){
+  x.font=`${o.b?700:400} ${size}px 'Noto Serif','Noto Sans Bengali',serif`;
+  x.fillStyle=o.c||'#111';x.textAlign=o.a||'center';x.fillText(s,X,Y,o.w);
+}
+function page(title){
+  const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
+  x.fillStyle='#fff';x.fillRect(0,0,W,H);
+  x.save();x.translate(W/2,H/2);x.rotate(-Math.PI/6);x.globalAlpha=.07;text(x,'RAY',0,150,460,{b:1,c:NAVY});x.restore();
+  x.strokeStyle=NAVY;x.lineWidth=6;x.strokeRect(30,30,W-60,H-60);x.strokeStyle=GOLD;x.lineWidth=2;x.strokeRect(44,44,W-88,H-88);
+  text(x,val('inst'),W/2,135,56,{b:1,c:GOLD,w:1100});
+  text(x,'ESTD. 2017',W/2,180,24,{b:1,c:GOLD});
+  x.fillStyle=NAVY;x.fillRect(80,205,W-160,56);text(x,title,W/2,243,28,{b:1,c:'#fff'});
+  [['Subject: '+val('sub'),'Class: '+val('cls')],['Chapter: '+val('chap'),'Date: '+val('date')],['Total marks: '+full(),`CQ: ${val('cqf')}   MCQ: ${val('mcqf')}`]]
+  .forEach((r,i)=>{text(x,r[0],80,305+i*40,25,{a:'left',w:700});text(x,r[1],W-80,305+i*40,25,{a:'right',w:360})});
+  text(x,'Prepared & Verified By...',80,1605,19,{a:'left',c:'#555'});
+  text(x,val('tname'),80,1640,28,{a:'left',b:1,c:NAVY,w:1000});
+  text(x,(val('tsub')||val('sub'))+' Instructor, '+val('inst'),80,1674,21,{a:'left',w:1000});
+  return {c,x};
+}
+function table(x,y,widths,rows,h,left=-1){
+  rows.forEach((r,i)=>{
+    let X=80;
+    r.forEach((v,j)=>{
+      const w=widths[j];
+      if(!i){x.fillStyle='#e9e7e4';x.fillRect(X,y,w,h)}
+      x.strokeStyle='#777';x.lineWidth=1;x.strokeRect(X,y+i*h,w,h);
+      const l=i&&j===left;
+      text(x,String(v),l?X+12:X+w/2,y+i*h+h*.66,22,{b:!i,c:'#111',a:l?'left':'center',w:w-16});
+      X+=w;
+    });
+    // header fill is drawn once, on row 0
+  });
+}
+function distribution(x,y,L){
+  text(x,'Grade distribution (HSC GPA system)',W/2,y,28,{b:1,c:NAVY});
+  const n=g=>L.filter(s=>s.g===g).length;
+  table(x,y+20,[192,...Array(7).fill(888/7)],[['Grade',...G.map(g=>g[1])],['Marks (%)',...G.map(g=>g[3])],['GPA',...G.map(g=>g[2])],['Students',...G.map(g=>n(g[1]))]],46);
+  const pass=L.filter(s=>s.g!=='F').length;
+  text(x,`Total: ${L.length}    Passed: ${pass}    Failed/Absent: ${L.length-pass}`,W/2,y+240,23,{b:1});
+}
+function sheets(L){
+  const out=[];let i=0;
+  do{
+    const p=page('MERIT LIST'),part=L.slice(i,i+23);i+=23;
+    table(p.x,420,[90,430,110,110,110,110,120],[['Rank','Student name','CQ','MCQ','Total','Grade','GPA'],...part.map(s=>[s.rank,s.n,s.abs?'Abs':s.c,s.abs?'Abs':s.m,s.t,s.g,s.p])],40,1);
+    out.push(p.c);
+    if(i>=L.length){
+      let y=420+(part.length+1)*40+60;
+      if(y+250>1540){const q=page('RESULT SUMMARY');out.push(q.c);distribution(q.x,470,L)}
+      else distribution(p.x,y,L);
+    }
+  }while(i<L.length);
+  return out;
+}
+const cards=L=>L.map(s=>{
+  const p=page('RESULT CARD');
+  text(p.x,s.n,W/2,500,48,{b:1,c:NAVY,w:1050});
+  table(p.x,560,[360,360,360],[['Part','Full marks','Obtained'],['CQ',val('cqf'),s.abs?'Absent':s.c],['MCQ',val('mcqf'),s.abs?'Absent':s.m],['Total',full(),s.t]],62);
+  table(p.x,860,[360,360,360],[['Grade','GPA','Merit position'],[s.g,s.p,s.rank]],70);
+  distribution(p.x,1120,L);
+  return p.c;
+});
 
-
-
-
-
-
-
-
-</html>
+function render(){
+  const L=calc();
+  [...$('rows').children].forEach((r,i)=>{
+    const x=L.find(a=>a.s===S.st[i]);
+    r.children[3].textContent=x?(x.bad?'Invalid mark':`${x.g} (#${x.rank})`):'';
+  });
+  $('prev').replaceChildren(...(L.length?sheets(L):[page('MERIT LIST').c]));
+  save();
+}
+let timer;const later=()=>{clearTimeout(timer);timer=setTimeout(render,300)};
+function input(value,type,label,fn){
+  const e=document.createElement('input');e.type=type;e.value=value;e.setAttribute('aria-label',label);
+  e.oninput=()=>{fn(e.value);later()};return e;
+}
+function rows(){
+  $('rows').replaceChildren(...S.st.map((s,i)=>{
+    const d=document.createElement('div');d.className='r';
+    const del=document.createElement('button');del.textContent='×';del.onclick=()=>{S.st.splice(i,1);rows();render()};
+    const m=input(s.m,'number','MCQ mark',v=>s.m=v);
+    m.onkeydown=e=>{if(e.key==='Enter')$('add').click()};
+    d.append(input(s.n,'text','Student name',v=>s.n=v),input(s.c,'number','CQ mark',v=>s.c=v),m,document.createElement('span'),del);
+    return d;
+  }));
+}
+F.forEach(([k,label])=>{
+  const l=document.createElement('label');l.textContent=label;
+  l.append(input(val(k),k==='date'?'date':k.endsWith('f')?'number':'text',label,v=>S.v[k]=v));$('set').append(l);
+});
+$('sep').checked=S.sep;$('sep').onchange=e=>{S.sep=e.target.checked;render()};
+$('add').onclick=()=>{S.st.push({n:'',c:'',m:''});rows();render();$('rows').lastChild.firstChild.focus()};
+let armed=false;
+$('clear').onclick=e=>{
+  const b=e.target;
+  if(!armed){armed=true;b.textContent='Click Again to Confirm';setTimeout(()=>{armed=false;b.textContent='Clear All Students'},3000);return}
+  armed=false;b.textContent='Clear All Students';S.st=[{n:'',c:'',m:''}];rows();render();
+};
+const dl=window.claude?.use?window.claude.use('downloads'):Promise.resolve(null);
+async function download(make,name){
+  render();const L=calc(),say=t=>$('msg').textContent=t;
+  if(!val('tname').trim())return say('Please enter the teacher name.');
+  if(!L.length)return say('Please add at least one student.');
+  if(L.some(s=>s.bad))return say('Some marks are below 0 or above full marks. Please correct them.');
+  say('Preparing PDF…');
+  try{
+    const pdf=new jspdf.jsPDF({unit:'mm',format:'a4',compress:true});
+    make(L).forEach((c,i)=>{if(i)pdf.addPage();pdf.addImage(c.toDataURL('image/jpeg',.9),'JPEG',0,0,210,297)});
+    const d=await dl,filename=name+'.pdf';
+    if(d)await d.save({filename,data:pdf.output('blob')});else pdf.save(filename);
+    say('PDF is ready.');
+  }catch(e){say('Download was not completed. Please try again.')}
+}
+$('sheet').onclick=()=>download(sheets,'RAY-merit-sheet');
+$('cards').onclick=()=>download(cards,'RAY-result-cards');
+rows();render();
+Promise.all(['400','700'].flatMap(w=>[document.fonts.load(w+' 20px "Noto Serif"'),document.fonts.load(w+' 20px "Noto Sans Bengali"','অ')])).then(render,render);
+</script>
